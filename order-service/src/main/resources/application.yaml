@@ -1,3 +1,28 @@
 spring:
   application:
     name: order-service
+  profiles:
+    active: local
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+server:
+  port: 8083
+
+market:
+  service:
+    url: http://locahost:8082
+
+user:
+  service:
+    url: http://locahost:8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
