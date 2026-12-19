@@ -1,3 +1,69 @@
 spring:
   application:
     name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+
+            # routes
+            - id: user-service-public
+              order: 0
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/v1/users/register , /api/v1/users/login
+
+            # USER SERVICE
+            - id: user-service
+              order: 1
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/v1/users/**
+              filters:
+                - name: JwtAuthFilter
+
+            # MARKET-DATA SERVICE
+            - id: market-data-service
+              uri: http://localhost:8082
+              predicates:
+                - Path=/api/v1/market/**
+              filters:
+                - name: JwtAuthFilter
+
+            # WEBSOCKET
+            - id: market-websocket
+              uri: ws://localhost:8082
+              predicates:
+                - Path=/ws/**
+              filters:
+                - name: JwtAuthFilter
+
+            # ORDER SERVICE
+            - id: order-service
+              uri: http://localhost:8083
+              predicates:
+                - Path=/api/v1/orders/**
+              filters:
+                - name: JwtAuthFilter
+
+            # PORTFOLIO SERVICE
+            - id: portfolio-service
+              uri: http://localhost:8084
+              predicates:
+                - Path=/api/v1/portfolio/**
+              filters:
+                - name: JwtAuthFilter
+
+
+server:
+  port: 8080
+
+jwt:
+  secret: VGhpc0lzQVNlY3VyZUpXVFNlY3JldEtleUZvckhTMjU2QWxnb3JpdGhtMTIzNDU2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
