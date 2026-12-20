@@ -27,4 +27,4 @@
 Thumbs.db
 
 # Local Spring configuration
-**/application-local.yml
+**/application-local.yaml

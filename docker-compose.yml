@@ -32,6 +32,9 @@ services:
       - "6379:6379"
     networks:
       - trading-network
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -85,6 +88,7 @@ services:
 
 volumes:
   mysql-data:
+  redis_data:
 
 networks:
   trading-network:

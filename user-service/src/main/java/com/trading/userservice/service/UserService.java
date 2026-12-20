@@ -6,13 +6,20 @@ import com.trading.userservice.dto.RegisterRequest;
 import com.trading.userservice.dto.UserResponse;
 import com.trading.userservice.entity.User;
 import com.trading.userservice.repository.UserRepo;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.security.Key;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -22,6 +29,15 @@ import java.util.Map;
 public class UserService {
     private final UserRepo userRepo;
     private final PasswordEncoder passwordEncoder;
+
+    @Value("${jwt.secret}")
+    private String secretKey;
+
+    @Value("${jwt.expiration}")
+    private long jwtExpiration;
+
+    @Value("${jwt.refresh-expiration}")
+    private long refreshExpiration;
 
     private final KafkaTemplate<String,Object> kafkaTemplate;
     private static final String USER_REGISTERED_TOPIC = "user.registered";
@@ -63,7 +79,7 @@ public class UserService {
 
         kafkaTemplate.send(USER_REGISTERED_TOPIC,savedUser.getId(),userRegisteredEvent);
 
-        String token = generateAccessToken(savedUser.getId(),savedUser.getEmail());
+        String token = generateToken(savedUser.getId(),savedUser.getEmail());
         String refreshToken = generateRefreshToken(savedUser.getId());
 
         return buildAuthResponse(savedUser,token,refreshToken);
@@ -87,10 +103,40 @@ public class UserService {
 
         log.info("Login successful: {}",user.getId());
 
-        String token = generateAccessToken(user.getId(),user.getEmail());
+        String token = generateToken(user.getId(),user.getEmail());
         String refreshToken = generateRefreshToken(user.getId());
 
         return buildAuthResponse(user,token,refreshToken);
+    }
+
+
+    private String generateToken(String userId, String email) {
+        return Jwts.builder()
+                .claim("userId",userId)
+                .setSubject(email)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(
+                        System.currentTimeMillis()+jwtExpiration
+                ))
+                .signWith(getSigninKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    private String generateRefreshToken(String userId) {
+        return Jwts.builder()
+                .claim("userId",userId)
+                .setSubject(userId)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(
+                        System.currentTimeMillis()+refreshExpiration
+                ))
+                .signWith(getSigninKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    private Key getSigninKey() {
+        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
+        return Keys.hmacShaKeyFor(keyBytes);
     }
 
     private AuthResponse buildAuthResponse(User user, String token, String refreshToken) {

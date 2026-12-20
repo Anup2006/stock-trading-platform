@@ -54,71 +54,101 @@ public class PortfolioEventConsumer {
      * @param quantity
      * @param price
      */
-    private void addHolding(String userId, String symbol, int quantity, BigDecimal price) {
+    private void addHolding(
+            String userId,
+            String symbol,
+            int quantity,
+            BigDecimal price) {
 
-        Holding holding = holdingRepo.findByUserIdAndSymbol(userId,symbol).orElse(null);
+        Holding holding = holdingRepo
+                .findByUserIdAndSymbol(userId, symbol)
+                .orElse(null);
 
-        if(holding == null){
-            //First time buying this stock
+        if (holding == null) {
+            holding = new Holding();
 
-            holding =new Holding();
             holding.setUserId(userId);
             holding.setSymbol(symbol);
             holding.setCompanyName(symbol);
             holding.setQuantity(quantity);
             holding.setAverageBuyPrice(price);
+
             holding.setTotalInvested(
-                    price.multiply(BigDecimal.valueOf(quantity)));
-        }else{
-            //Already holding this stock - update avg price
+                    price.multiply(BigDecimal.valueOf(quantity))
+            );
 
-            int newQuantity = holding.getQuantity() + quantity;
-            BigDecimal newInvested = holding.getTotalInvested()
-                    .add(price.multiply(BigDecimal.valueOf(quantity)));
+        } else {
+            int oldQuantity = holding.getQuantity();
 
-            BigDecimal newAverageBuyPrice = newInvested
-                    .divide(BigDecimal.valueOf(newQuantity),2, RoundingMode.HALF_UP);
+            BigDecimal oldInvested = holding.getTotalInvested();
+
+            BigDecimal buyCost = price.multiply(
+                    BigDecimal.valueOf(quantity)
+            );
+
+            int newQuantity = oldQuantity + quantity;
+
+            BigDecimal newInvested = oldInvested.add(buyCost);
+
+            BigDecimal newAverageBuyPrice = newInvested.divide(
+                    BigDecimal.valueOf(newQuantity),
+                    2,
+                    RoundingMode.HALF_UP
+            );
 
             holding.setQuantity(newQuantity);
             holding.setTotalInvested(newInvested);
             holding.setAverageBuyPrice(newAverageBuyPrice);
-
-            holdingRepo.save(holding);
-            log.info("Holding Updated: {} {} shares of {}",userId,holding.getQuantity(),symbol);
-
         }
 
+        holdingRepo.save(holding);
+
+        log.info("BUY updated: {} quantity={}, avgPrice={}, invested={}",
+                symbol,
+                holding.getQuantity(),
+                holding.getAverageBuyPrice(),
+                holding.getTotalInvested());
     }
 
-    private void removeHolding(String userId, String symbol, int quantity) {
+    private void removeHolding(
+            String userId,
+            String symbol,
+            int quantity) {
 
-        Holding holding = holdingRepo.findByUserIdAndSymbol(userId,symbol)
-                .orElseThrow(()->new RuntimeException(
-                        "Holding not found "+ symbol));
+        Holding holding = holdingRepo
+                .findByUserIdAndSymbol(userId, symbol)
+                .orElseThrow(() ->
+                        new RuntimeException("Holding not found: " + symbol));
 
-        if(holding.getQuantity()<quantity){
+        if (holding.getQuantity() < quantity) {
             throw new RuntimeException("Insufficient shares to sell");
         }
 
         int newQuantity = holding.getQuantity() - quantity;
 
-        if(newQuantity==0){
+        if (newQuantity == 0) {
             holdingRepo.delete(holding);
-            log.info("Holding removed: {} sold all {} shares ",userId,symbol);
-        }
-        else{
-            BigDecimal newInvested = holding.getAverageBuyPrice()
-                    .multiply(BigDecimal.valueOf(newQuantity));
+
+            log.info("All shares sold: {}", symbol);
+
+        } else {
+            BigDecimal avgBuyPrice = holding.getAverageBuyPrice();
+
+            BigDecimal newInvested = avgBuyPrice.multiply(
+                    BigDecimal.valueOf(newQuantity)
+            );
 
             holding.setQuantity(newQuantity);
+            holding.setAverageBuyPrice(avgBuyPrice);
             holding.setTotalInvested(newInvested);
 
             holdingRepo.save(holding);
-            log.info("Holding reduced: {} now has {} shares of {}",userId,newQuantity,symbol);
 
+            log.info("SELL updated: {} quantity={}, avgPrice={}, invested={}",
+                    symbol,
+                    holding.getQuantity(),
+                    holding.getAverageBuyPrice(),
+                    holding.getTotalInvested());
         }
-
-
-
     }
 }

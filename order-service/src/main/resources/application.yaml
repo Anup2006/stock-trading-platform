@@ -15,11 +15,11 @@ server:
 
 market:
   service:
-    url: http://locahost:8082
+    url: http://localhost:8082
 
 user:
   service:
-    url: http://locahost:8081
+    url: http://localhost:8081
 
 management:
   endpoints:
